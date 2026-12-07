@@ -4,9 +4,22 @@
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-Pipeline-orange)
 ![Model](https://img.shields.io/badge/Best%20Model-HistGradientBoosting-success)
 ![ROC-AUC](https://img.shields.io/badge/Test%20ROC--AUC-0.951-brightgreen)
+![Streamlit](https://img.shields.io/badge/App-Streamlit-ff4b4b)
 ![Status](https://img.shields.io/badge/Status-Complete-informational)
 
-An end-to-end machine learning project that predicts whether a loan applicant will **default** (`loan_status = 1`) or **repay** (`loan_status = 0`). The project covers data cleaning, exploratory analysis, outlier and error handling, leakage-safe preprocessing, model comparison, and model export. The final model is a **HistGradientBoostingClassifier** wrapped in a single scikit-learn `Pipeline`, reaching a **test ROC-AUC of 0.951** and a **default-class F1 of 0.82**.
+An end-to-end machine learning project that predicts whether a loan applicant will **default** (`loan_status = 1`) or **repay** (`loan_status = 0`). The project covers data cleaning, exploratory analysis, outlier and error handling, leakage-safe preprocessing, model comparison, model export, and a **Streamlit web app** for interactive predictions.
+
+The final model is a **HistGradientBoostingClassifier** wrapped in a single scikit-learn `Pipeline`, reaching a **test ROC-AUC of 0.951** and a **default-class F1 of 0.82**.
+
+<!--
+OPTIONAL: add a screenshot of your app here, then remove the comment markers.
+Save the image as assets/app_screenshot.png and uncomment the line below.
+
+![Streamlit app screenshot](assets/app_screenshot.png)
+
+Also optional: add your deployed link, e.g.
+🔗 **Live demo:** https://your-app-name.streamlit.app
+-->
 
 ---
 
@@ -23,9 +36,9 @@ An end-to-end machine learning project that predicts whether a loan applicant wi
 9. [Why HistGradientBoosting?](#-why-histgradientboosting)
 10. [Feature Importance](#-feature-importance)
 11. [Decision Threshold & Business Use](#-decision-threshold--business-use)
-12. [Repository Structure](#-repository-structure)
-13. [Installation](#-installation)
-14. [Usage](#-usage)
+12. [Streamlit App](#-streamlit-app)
+13. [Repository Structure](#-repository-structure)
+14. [Installation & Running](#-installation--running)
 15. [Limitations & Future Work](#-limitations--future-work)
 16. [Tech Stack](#-tech-stack)
 17. [License & Author](#-license--author)
@@ -38,7 +51,7 @@ Lenders lose money when borrowers default, but rejecting too many good applicant
 
 - **Identifies high-risk applicants** before a loan is approved (high recall on defaulters).
 - **Keeps false alarms low** so creditworthy applicants are not wrongly rejected (high precision).
-- Is **reproducible and deployable**: preprocessing and model live in one serialized pipeline that accepts raw applicant data.
+- Is **reproducible and deployable**: preprocessing and model live in one serialized pipeline that accepts raw applicant data, and is exposed through a simple web interface.
 
 The target is imbalanced (~22% defaults), so accuracy alone is misleading. Model selection focuses on **F1 for the default class** and **ROC-AUC**.
 
@@ -109,6 +122,7 @@ flowchart LR
     H --> I[4-Fold Stratified CV<br/>+ Test Evaluation]
     I --> J[Best model:<br/>HistGradientBoosting]
     J --> K[Permutation importance<br/>+ export MODEL.joblib]
+    K --> L[Streamlit app<br/>app.py]
 ```
 
 ---
@@ -154,6 +168,8 @@ All preprocessing is built with `ColumnTransformer` and is fitted **only on trai
 
 **Train/test split:** 80/20, `stratify=y`, `random_state=42` → 25,927 training rows and 6,482 test rows, with the default rate preserved at ~21.9% in both.
 
+The exported `MODEL.joblib` is this full pipeline (preprocessing + classifier), so it accepts **raw** applicant values with no manual encoding or scaling.
+
 ---
 
 ## 🤖 Modeling & Comparison
@@ -189,7 +205,7 @@ Best on every metric: test ROC-AUC **0.951**, default-class F1 **0.82**, accurac
 ## 🥇 Why HistGradientBoosting?
 
 - **Best performance:** highest CV and test scores on both F1 (default class) and ROC-AUC, with the best precision/recall balance (0.83 / 0.81).
-- **Stable:** the lowest-variance gains across folds, with CV and test scores closely aligned.
+- **Stable:** CV and test scores are closely aligned, with low variance across folds.
 - **Fast on tabular data:** histogram-based binning makes training quick even with many boosting iterations.
 - **Native missing-value support:** handles `NaN` natively, which suits the missing `loan_int_rate` and `person_emp_length` values (imputation is still applied in the shared preprocessing for a fair comparison across models).
 - **Handles class imbalance:** `class_weight="balanced"` improves detection of the minority (default) class without resampling.
@@ -220,114 +236,119 @@ Computed with **permutation importance** on the test set (scoring = ROC-AUC, 10 
 
 ## 🎚️ Decision Threshold & Business Use
 
-The classifier outputs a default probability. The default cutoff of 0.5 gives the balanced results shown above, but **the threshold should be tuned to the lender's risk appetite**:
+The classifier outputs a default probability. The final model's class prediction uses the standard **0.5 cutoff**, which gives the balanced results shown above. In a real lending setting the threshold should be tuned to the lender's risk appetite:
 
 - **Lower threshold** → catches more potential defaulters (higher recall) but rejects more good applicants (lower precision).
 - **Higher threshold** → approves more applicants but lets more defaults through.
 
-This was demonstrated on the baseline model (threshold 0.45 raised recall from 0.80 to 0.82 while precision fell from 0.52 to 0.49). The same approach applies to the final model: choose the threshold by weighing the cost of a missed default against the cost of a rejected good customer.
+This trade-off was demonstrated on the baseline model in the notebook (threshold 0.45 raised recall from 0.80 to 0.82 while precision fell from 0.52 to 0.49). The same approach applies to the final model: weigh the cost of a missed default against the cost of a rejected good customer.
+
+---
+
+## 🖥️ Streamlit App
+
+The trained pipeline is served through a lightweight **Streamlit** web app (`app.py`). A user enters applicant and loan details in a form and instantly receives a default-risk prediction.
+
+**How it works**
+
+1. `app.py` loads the saved pipeline from `code/MODEL.joblib`.
+2. The form collects the 11 model features and builds a one-row DataFrame.
+3. The pipeline handles imputation, scaling, and encoding internally, then returns the predicted class and the default probability.
+4. The result is displayed as:
+   - 🔴 **High Default Risk (Class 1)** with the default probability, or
+   - 🟢 **Low Default Risk (Class 0)** with the default probability.
+
+**Form inputs**
+
+| Input | Widget | Allowed values / range |
+|---|---|---|
+| `person_age` | Number | 18 – 100 |
+| `person_income` | Number | ≥ 0 |
+| `person_home_ownership` | Dropdown | `RENT`, `MORTGAGE`, `OWN`, `OTHER` |
+| `person_emp_length` | Number | 0 – 60 years |
+| `loan_intent` | Dropdown | `PERSONAL`, `EDUCATION`, `MEDICAL`, `VENTURE`, `HOMEIMPROVEMENT`, `DEBTCONSOLIDATION` |
+| `loan_grade` | Dropdown | `A` – `G` |
+| `loan_amnt` | Number | ≥ 0 |
+| `loan_int_rate` | Number | 0 – 50 (%) |
+| `loan_percent_income` | Number | 0 – 1.5 |
+| `cb_person_default_on_file` | Dropdown | `N`, `Y` |
+| `cb_person_cred_hist_length` | Number | 0 – 50 years |
+
+> **Tip:** `loan_percent_income` is `loan_amnt ÷ person_income` (for example, a 10,000 loan on a 50,000 income is `0.20`). Keep it consistent with the other two fields for the most meaningful prediction.
 
 ---
 
 ## 📁 Repository Structure
 
-Suggested layout (the notebook reads the data from `../Data/`):
-
 ```
 credit-risk-prediction/
 │
-├── Data/
-│   └── credit_risk_dataset.csv        # raw dataset
+├── app.py                              # Streamlit web app
+├── requirements.txt                    # Python dependencies
+├── README.md
 │
-├── Notebook/
-│   └── Credit_Risk.ipynb              # full analysis & modeling
+├── code/
+│   ├── Credit_Risk.ipynb               # full analysis & modeling
+│   └── MODEL.joblib                    # trained HistGradientBoosting pipeline (loaded by app.py)
 │
-├── Models/
-│   └── MODEL.joblib                   # trained HistGradientBoosting pipeline
-│
-├── Reports/
-│   └── credit_risk_profiling_report.html   # generated by ydata-profiling
-│
-├── requirements.txt
-└── README.md
+└── Data/
+    └── credit_risk_dataset.csv         # raw dataset (notebook reads ../Data/)
 ```
 
-> The notebook saves `MODEL.joblib` and the profiling report to its working directory; move them into `Models/` and `Reports/` if you adopt this structure.
+> `app.py` loads the model from the relative path `code/MODEL.joblib`, so always launch the app **from the repository root**.
 
 ---
 
-## 🛠️ Installation
+## 🛠️ Installation & Running
+
+### 1. Clone and set up the environment
 
 ```bash
-# 1. Clone the repository
 git clone https://github.com/<your-username>/credit-risk-prediction.git
 cd credit-risk-prediction
 
-# 2. (Recommended) create a virtual environment
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 
-# 3. Install dependencies
 pip install -r requirements.txt
 ```
 
 **`requirements.txt`**
 
 ```text
+streamlit
 pandas
-numpy<2.4
-scikit-learn
+numpy
+scikit-learn==1.9.0
+joblib
+```
+
+For re-running the notebook (EDA and training) you also need:
+
+```text
 seaborn
 matplotlib
-joblib
 ydata-profiling
+numpy<2.4
 jupyter
 ```
 
-> **Note:** `numpy<2.4` is pinned because `ydata-profiling` requires it. `ydata-profiling` is only needed for the automated EDA report and can be skipped if you only want to train or use the model.
+> **Important:** `MODEL.joblib` was trained with **scikit-learn 1.9.0**. Install the same version, because joblib pickles are not guaranteed to load correctly (or give identical results) across scikit-learn versions. The `numpy<2.4` pin is only needed for `ydata-profiling`.
 
----
+### 2. Run the Streamlit app
 
-## 🚀 Usage
+From the repository root:
 
-### Reproduce the analysis
-1. Place `credit_risk_dataset.csv` in the `Data/` folder.
-2. Open `Notebook/Credit_Risk.ipynb` in Jupyter and run all cells.
-
-### Predict with the saved model
-
-The saved pipeline contains **all preprocessing + the model**, so it accepts raw applicant data with the original 11 feature columns.
-
-```python
-import joblib
-import pandas as pd
-
-model = joblib.load("Models/MODEL.joblib")
-
-applicant = pd.DataFrame([{
-    "person_age": 26,
-    "person_income": 48000,
-    "person_home_ownership": "RENT",
-    "person_emp_length": 3.0,
-    "loan_intent": "PERSONAL",
-    "loan_grade": "C",
-    "loan_amnt": 12000,
-    "loan_int_rate": 13.5,
-    "loan_percent_income": 0.25,
-    "cb_person_default_on_file": "N",
-    "cb_person_cred_hist_length": 4,
-}])
-
-default_probability = model.predict_proba(applicant)[:, 1][0]
-print(f"Probability of default: {default_probability:.2%}")
-
-# Apply a custom business threshold instead of the default 0.5
-threshold = 0.40
-decision = "High risk — review / reject" if default_probability >= threshold else "Low risk — approve"
-print(decision)
+```bash
+streamlit run app.py
 ```
 
-> Use the same scikit-learn version that was used for training when loading `MODEL.joblib`, since joblib pickles are not guaranteed to be compatible across versions.
+Streamlit opens the app in your browser (by default at `http://localhost:8501`). Fill in the form and click **Predict**.
+
+### 3. (Optional) Reproduce the analysis
+
+1. Place `credit_risk_dataset.csv` in the `Data/` folder.
+2. Open `code/Credit_Risk.ipynb` in Jupyter and run all cells. This regenerates the profiling report and `MODEL.joblib`.
 
 ---
 
@@ -337,6 +358,8 @@ print(decision)
 
 - **Hyperparameters were set manually** — no systematic search (grid, random, or Bayesian) has been run yet, so there may be further headroom.
 - **No probability calibration** — predicted probabilities are shifted by `class_weight="balanced"` and should be treated as risk scores, not literal default probabilities, unless calibrated.
+- **Fixed decision threshold in the app** — the app uses the model's default 0.5 cutoff for the High/Low label rather than a lender-specific threshold.
+- **Manual `loan_percent_income` entry** — the app asks the user to type this value, so it can be inconsistent with the loan amount and income entered.
 - **Static snapshot** — there is no time dimension, so the model cannot account for economic cycles or population drift.
 - **Fairness and compliance** — features such as `person_age` and `person_home_ownership` may be restricted or require fairness auditing in real lending contexts. This project is for educational/portfolio purposes and is not production-ready credit-decision software.
 - **Lender-assigned features** — `loan_grade` and `loan_int_rate` already encode the lender's own risk assessment, which partly explains the strong performance.
@@ -346,9 +369,10 @@ print(decision)
 - Hyperparameter tuning with `RandomizedSearchCV` / Optuna.
 - Compare against XGBoost, LightGBM, and CatBoost.
 - Probability calibration (Platt scaling / isotonic regression) and cost-based threshold optimization.
-- Model explainability with SHAP (global and per-applicant explanations).
+- Add an adjustable risk-threshold slider to the app, and auto-calculate `loan_percent_income` from loan amount and income.
+- Model explainability with SHAP (global and per-applicant explanations shown in the app).
 - Fairness analysis across age and housing groups.
-- Serve the model via a FastAPI / Streamlit app and add unit tests and CI.
+- Deploy the app (Streamlit Community Cloud), and add unit tests and CI.
 
 ---
 
@@ -359,7 +383,7 @@ print(decision)
 - **Visualization:** Matplotlib, Seaborn, ydata-profiling
 - **Modeling:** scikit-learn (`Pipeline`, `ColumnTransformer`, `HistGradientBoostingClassifier`, `RandomForestClassifier`, `LogisticRegression`)
 - **Evaluation:** Stratified K-Fold CV, ROC-AUC, classification report, permutation importance
+- **App / Deployment:** Streamlit
 - **Persistence:** joblib
 
 ---
-
