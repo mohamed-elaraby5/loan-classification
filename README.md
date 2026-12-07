@@ -41,7 +41,6 @@ Also optional: add your deployed link, e.g.
 14. [Installation & Running](#-installation--running)
 15. [Limitations & Future Work](#-limitations--future-work)
 16. [Tech Stack](#-tech-stack)
-17. [License & Author](#-license--author)
 
 ---
 
