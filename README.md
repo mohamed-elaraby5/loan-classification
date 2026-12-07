@@ -155,7 +155,7 @@ An automated profiling report (`ydata-profiling`) was generated to `credit_risk_
 
 ---
 
-## ⚙️ Preprocessing Pipeline
+## 🔧 Preprocessing Pipeline
 
 All preprocessing is built with `ColumnTransformer` and is fitted **only on training data** inside each CV fold, which prevents data leakage.
 
@@ -233,7 +233,7 @@ Computed with **permutation importance** on the test set (scoring = ROC-AUC, 10 
 
 ---
 
-## 🎚️ Decision Threshold & Business Use
+## 📐 Decision Threshold & Business Use
 
 The classifier outputs a default probability. The final model's class prediction uses the standard **0.5 cutoff**, which gives the balanced results shown above. In a real lending setting the threshold should be tuned to the lender's risk appetite:
 
@@ -244,7 +244,7 @@ This trade-off was demonstrated on the baseline model in the notebook (threshold
 
 ---
 
-## 🖥️ Streamlit App
+## 💻 Streamlit App
 
 The trained pipeline is served through a lightweight **Streamlit** web app (`app.py`). A user enters applicant and loan details in a form and instantly receives a default-risk prediction.
 
@@ -298,7 +298,7 @@ loan-classification/
 
 ---
 
-## 🛠️ Installation & Running
+## 🚀 Installation & Running
 
 ### 1. Clone and set up the environment
 
@@ -351,7 +351,7 @@ Streamlit opens the app in your browser (by default at `http://localhost:8501`).
 
 ---
 
-## ⚠️ Limitations & Future Work
+## 🚧 Limitations & Future Work
 
 **Limitations**
 
