@@ -281,7 +281,7 @@ The trained pipeline is served through a lightweight **Streamlit** web app (`app
 ## 📁 Repository Structure
 
 ```
-credit-risk-prediction/
+loan-classification/
 │
 ├── app.py                              # Streamlit web app
 ├── requirements.txt                    # Python dependencies
@@ -304,7 +304,7 @@ credit-risk-prediction/
 ### 1. Clone and set up the environment
 
 ```bash
-git clone https://github.com/<mohamed-elaraby5>/loan-classification.git
+git clone https://github.com/mohamed-elaraby5/loan-classification.git
 cd loan-classification
 
 python -m venv .venv
